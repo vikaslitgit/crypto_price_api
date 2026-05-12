@@ -48,7 +48,7 @@ RSpec.configure do |config|
   # for example enabling you to call `get` and `post` in request specs. e.g.:
   #
   #     RSpec.describe UsersController, type: :request do
-  #       # ...
+  #       # ..
   #     end
   #
   # The different available types are documented in the features, such as in
@@ -65,4 +65,10 @@ RSpec.configure do |config|
   config.filter_rails_from_backtrace!
   # arbitrary gems may also be filtered via:
   # config.filter_gems_from_backtrace("gem name")
+
+  # Make FactoryBot DSL available in all specs (create, build, build_stubbed …)
+  config.include FactoryBot::Syntax::Methods
+
+  # Make ActiveSupport time-travel helpers available (travel, travel_to, freeze_time)
+  config.include ActiveSupport::Testing::TimeHelpers
 end
