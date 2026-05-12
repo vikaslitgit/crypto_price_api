@@ -1,0 +1,13 @@
+:concurrency: 5
+:queues:
+  - crypto_prices
+  - default
+
+:schedule:
+  fetch_crypto_price:
+    cron: "*/1 * * * *"
+    class: "FetchCryptoPriceJob"
+    queue: crypto_prices
+    args:
+      - ["bitcoin", "ethereum", "solana", "binancecoin"]
+    description: "Fetches the latest Bitcoin price from CoinGecko every minute"
