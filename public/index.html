@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Crypto Price Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0b0f1a;
+      --surface:   rgba(255,255,255,0.05);
+      --border:    rgba(255,255,255,0.10);
+      --accent1:   #f7931a;   /* bitcoin orange */
+      --accent2:   #627eea;   /* ethereum purple */
+      --accent3:   #00d4aa;   /* generic teal */
+      --green:     #22c55e;
+      --red:       #ef4444;
+      --muted:     #6b7280;
+      --text:      #f1f5f9;
+      --subtext:   #94a3b8;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── animated gradient background ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 60% at 20% 10%, rgba(247,147,26,.15) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 50% at 80% 80%, rgba(98,126,234,.18) 0%, transparent 60%),
+        radial-gradient(ellipse 50% 40% at 50% 50%, rgba(0,212,170,.08) 0%, transparent 60%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .page { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 40px 24px 80px; }
+
+    /* ── header ── */
+    header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 48px; flex-wrap: wrap; gap: 16px; }
+    .logo { display: flex; align-items: center; gap: 12px; }
+    .logo-icon { width: 44px; height: 44px; background: linear-gradient(135deg, var(--accent1), #e07b00); border-radius: 12px; display: grid; place-items: center; font-size: 22px; box-shadow: 0 0 20px rgba(247,147,26,.4); }
+    .logo-text { font-size: 1.4rem; font-weight: 700; letter-spacing: -0.5px; }
+    .logo-text span { color: var(--accent1); }
+
+    .status-bar { display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 100px; padding: 8px 18px; font-size: 0.78rem; color: var(--subtext); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px var(--green); animation: pulse 2s infinite; }
+    .dot.error { background: var(--red); box-shadow: 0 0 6px var(--red); animation: none; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+    /* ── section label ── */
+    .section-label { font-size: .7rem; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-bottom: 20px; }
+
+    /* ── cards grid ── */
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 24px; margin-bottom: 48px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
+      position: relative;
+      overflow: hidden;
+      cursor: default;
+    }
+    .card:hover { transform: translateY(-4px); box-shadow: 0 24px 48px rgba(0,0,0,.4); border-color: rgba(255,255,255,.18); }
+    .card::after { content:''; position:absolute; inset:0; border-radius:20px; background: linear-gradient(135deg, rgba(255,255,255,.04) 0%, transparent 60%); pointer-events:none; }
+
+    .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+    .coin-info { display: flex; align-items: center; gap: 12px; }
+    .coin-icon { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; font-weight: 700; }
+    .coin-icon.btc { background: rgba(247,147,26,.18); color: var(--accent1); box-shadow: 0 0 14px rgba(247,147,26,.25); }
+    .coin-icon.eth { background: rgba(98,126,234,.18); color: var(--accent2); box-shadow: 0 0 14px rgba(98,126,234,.25); }
+    .coin-icon.sol { background: rgba(0,212,170,.18); color: var(--accent3); box-shadow: 0 0 14px rgba(0,212,170,.25); }
+    .coin-icon.bnb { background: rgba(243,186,47,.18); color: #f3ba2f; box-shadow: 0 0 14px rgba(243,186,47,.25); }
+    .coin-name { font-weight: 700; font-size: 1rem; }
+    .coin-symbol { font-size: .75rem; color: var(--subtext); text-transform: uppercase; letter-spacing: 1px; }
+
+    .badge { font-size: .68rem; font-weight: 600; padding: 4px 10px; border-radius: 100px; }
+    .badge.live { background: rgba(34,197,94,.15); color: var(--green); border: 1px solid rgba(34,197,94,.25); }
+    .badge.stale { background: rgba(251,191,36,.15); color: #fbbf24; border: 1px solid rgba(251,191,36,.25); }
+    .badge.error { background: rgba(239,68,68,.15); color: var(--red); border: 1px solid rgba(239,68,68,.25); }
+
+    .price-block { margin-bottom: 16px; }
+    .price-value { font-size: 2.2rem; font-weight: 800; letter-spacing: -1px; line-height: 1; font-variant-numeric: tabular-nums; }
+    .price-value.loading { opacity: .3; animation: shimmer 1.4s linear infinite; }
+    @keyframes shimmer { 0%,100%{opacity:.3} 50%{opacity:.6} }
+    .price-value.fade-in { animation: fadeUp .4s ease; }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+
+    .price-currency { font-size: .85rem; font-weight: 500; color: var(--subtext); margin-top: 4px; }
+
+    .card-footer { display: flex; align-items: center; justify-content: space-between; padding-top: 16px; border-top: 1px solid var(--border); }
+    .fetched-at { font-size: .72rem; color: var(--muted); }
+    .refresh-btn { background: none; border: none; color: var(--muted); cursor: pointer; font-size: .8rem; display: flex; align-items: center; gap: 5px; transition: color .2s; padding: 4px; border-radius: 6px; }
+    .refresh-btn:hover { color: var(--text); }
+    .refresh-btn svg { transition: transform .6s ease; }
+    .refresh-btn.spinning svg { animation: spin .6s linear; }
+    @keyframes spin { to{transform:rotate(360deg)} }
+
+    /* ── countdown bar ── */
+    .countdown-section { margin-bottom: 48px; }
+    .countdown-label { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .countdown-label span { font-size: .8rem; color: var(--subtext); }
+    .countdown-label strong { font-size: .8rem; color: var(--text); }
+    .bar-track { height: 4px; background: rgba(255,255,255,.08); border-radius: 100px; overflow: hidden; }
+    .bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent1), var(--accent2)); border-radius: 100px; transition: width 1s linear; }
+
+    /* ── activity log ── */
+    .log-section {}
+    .log-box { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px; max-height: 220px; overflow-y: auto; }
+    .log-box::-webkit-scrollbar { width: 4px; }
+    .log-box::-webkit-scrollbar-track { background: transparent; }
+    .log-box::-webkit-scrollbar-thumb { background: rgba(255,255,255,.15); border-radius: 100px; }
+    .log-entry { display: flex; gap: 12px; font-size: .76rem; color: var(--subtext); padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.04); align-items: flex-start; }
+    .log-entry:last-child { border-bottom: none; }
+    .log-time { color: var(--muted); white-space: nowrap; flex-shrink: 0; }
+    .log-msg.ok { color: var(--green); }
+    .log-msg.err { color: var(--red); }
+    .log-msg.info { color: var(--subtext); }
+    .log-empty { color: var(--muted); font-size: .8rem; text-align: center; padding: 16px 0; }
+
+    /* ── API error banner ── */
+    .error-banner { display: none; background: rgba(239,68,68,.1); border: 1px solid rgba(239,68,68,.3); border-radius: 12px; padding: 14px 18px; margin-bottom: 28px; font-size: .82rem; color: #fca5a5; }
+    .error-banner.visible { display: block; animation: fadeUp .3s ease; }
+
+    @media (max-width: 600px) {
+      .price-value { font-size: 1.8rem; }
+      header { flex-direction: column; align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <!-- Header -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">₿</div>
+      <div>
+        <div class="logo-text">Crypto<span>Watch</span></div>
+        <div style="font-size:.72rem;color:var(--subtext);margin-top:2px">Powered by CoinGecko · Rails API</div>
+      </div>
+    </div>
+    <div class="status-bar">
+      <div class="dot" id="globalDot"></div>
+      <span id="globalStatus">Connecting…</span>
+    </div>
+  </header>
+
+  <!-- Error banner -->
+  <div class="error-banner" id="errorBanner"></div>
+
+  <!-- Cards -->
+  <div class="section-label">Live Prices</div>
+  <div class="cards" id="cardsGrid"></div>
+
+  <!-- Countdown -->
+  <div class="countdown-section">
+    <div class="countdown-label">
+      <span>Next auto-refresh in</span>
+      <strong id="countdownText">60s</strong>
+    </div>
+    <div class="bar-track"><div class="bar-fill" id="barFill" style="width:100%"></div></div>
+  </div>
+
+  <!-- Log -->
+  <div class="log-section">
+    <div class="section-label">Activity Log</div>
+    <div class="log-box" id="logBox">
+      <div class="log-empty">Waiting for first fetch…</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // ── Config ────────────────────────────────────────────────────────────────
+  const COINS = [
+    { id: 'bitcoin',  symbol: 'BTC', name: 'Bitcoin',  iconClass: 'btc', glyph: '₿' },
+    { id: 'ethereum', symbol: 'ETH', name: 'Ethereum', iconClass: 'eth', glyph: 'Ξ' },
+    { id: 'solana',   symbol: 'SOL', name: 'Solana',   iconClass: 'sol', glyph: '◎' },
+    { id: 'binancecoin', symbol: 'BNB', name: 'BNB',   iconClass: 'bnb', glyph: 'B' },
+  ];
+  const REFRESH_SECONDS = 60;
+
+  // ── State ─────────────────────────────────────────────────────────────────
+  let countdown = REFRESH_SECONDS;
+  let timer     = null;
+  let logEntries = [];
+
+  // ── DOM refs ─────────────────────────────────────────────────────────────
+  const grid         = document.getElementById('cardsGrid');
+  const barFill      = document.getElementById('barFill');
+  const countdownTxt = document.getElementById('countdownText');
+  const globalDot    = document.getElementById('globalDot');
+  const globalStatus = document.getElementById('globalStatus');
+  const errorBanner  = document.getElementById('errorBanner');
+  const logBox       = document.getElementById('logBox');
+
+  // ── Build cards ───────────────────────────────────────────────────────────
+  function buildCards() {
+    grid.innerHTML = '';
+    COINS.forEach(coin => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.id = `card-${coin.id}`;
+      card.innerHTML = `
+        <div class="card-header">
+          <div class="coin-info">
+            <div class="coin-icon ${coin.iconClass}">${coin.glyph}</div>
+            <div>
+              <div class="coin-name">${coin.name}</div>
+              <div class="coin-symbol">${coin.symbol}</div>
+            </div>
+          </div>
+          <span class="badge stale" id="badge-${coin.id}">Pending</span>
+        </div>
+        <div class="price-block">
+          <div class="price-value loading" id="price-${coin.id}">$—</div>
+          <div class="price-currency">US Dollar (USD)</div>
+        </div>
+        <div class="card-footer">
+          <div class="fetched-at" id="time-${coin.id}">Not yet fetched</div>
+          <button class="refresh-btn" id="btn-${coin.id}" onclick="refreshCoin('${coin.id}')">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>
+              <path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>
+            </svg>
+            Refresh
+          </button>
+        </div>`;
+      grid.appendChild(card);
+    });
+  }
+
+  // ── Fetch a single coin from the Rails API ───────────────────────────────
+  async function fetchCoin(coinId) {
+    const res = await fetch(`/prices/${coinId}`);
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new Error(body.error || `HTTP ${res.status}`);
+    }
+    return res.json();
+  }
+
+  function fmt(n) {
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD',
+      minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+  }
+
+  function relTime(iso) {
+    const diff = Math.round((Date.now() - new Date(iso)) / 1000);
+    if (diff < 60)  return `${diff}s ago`;
+    if (diff < 3600) return `${Math.floor(diff/60)}m ago`;
+    return `${Math.floor(diff/3600)}h ago`;
+  }
+
+  // ── Update a card ─────────────────────────────────────────────────────────
+  function updateCard(coinId, data) {
+    const priceEl = document.getElementById(`price-${coinId}`);
+    const timeEl  = document.getElementById(`time-${coinId}`);
+    const badge   = document.getElementById(`badge-${coinId}`);
+
+    priceEl.classList.remove('loading', 'fade-in');
+    void priceEl.offsetWidth; // reflow to restart animation
+    priceEl.classList.add('fade-in');
+    priceEl.textContent = fmt(data.price_usd);
+
+    const ageSeconds = (Date.now() - new Date(data.fetched_at)) / 1000;
+    badge.className = 'badge ' + (ageSeconds < 90 ? 'live' : 'stale');
+    badge.textContent = ageSeconds < 90 ? 'Live' : 'Cached';
+
+    timeEl.textContent = `Fetched ${relTime(data.fetched_at)}`;
+  }
+
+  function setCardError(coinId, msg) {
+    const priceEl = document.getElementById(`price-${coinId}`);
+    const badge   = document.getElementById(`badge-${coinId}`);
+    priceEl.classList.remove('loading');
+    priceEl.textContent = '$—';
+    badge.className = 'badge error';
+    badge.textContent = 'Error';
+  }
+
+  // ── Refresh a single coin (manual) ───────────────────────────────────────
+  async function refreshCoin(coinId) {
+    const btn = document.getElementById(`btn-${coinId}`);
+    btn.classList.add('spinning');
+    try {
+      const data = await fetchCoin(coinId);
+      updateCard(coinId, data);
+      addLog('ok', `${coinId}: ${fmt(data.price_usd)}`);
+    } catch (e) {
+      setCardError(coinId, e.message);
+      addLog('err', `${coinId}: ${e.message}`);
+    } finally {
+      btn.classList.remove('spinning');
+    }
+  }
+
+  // ── Refresh all coins ─────────────────────────────────────────────────────
+  async function refreshAll() {
+    let successCount = 0;
+    await Promise.allSettled(COINS.map(async coin => {
+      try {
+        const data = await fetchCoin(coin.id);
+        updateCard(coin.id, data);
+        successCount++;
+        return data;
+      } catch (e) {
+        setCardError(coin.id, e.message);
+        addLog('err', `${coin.id}: ${e.message}`);
+      }
+    }));
+
+    if (successCount === COINS.length) {
+      setGlobal(true, 'All prices live');
+      hideBanner();
+      addLog('info', `Full refresh — ${successCount}/${COINS.length} coins updated`);
+    } else if (successCount > 0) {
+      setGlobal(true, `${successCount}/${COINS.length} coins live`);
+      showBanner(`⚠ ${COINS.length - successCount} coin(s) unavailable — serving last known prices.`);
+    } else {
+      setGlobal(false, 'API unreachable');
+      showBanner('⚠ Cannot reach the Rails API. Start the server with: rails server -p 3000');
+    }
+  }
+
+  // ── Countdown timer ──────────────────────────────────────────────────────
+  function startCountdown() {
+    countdown = REFRESH_SECONDS;
+    clearInterval(timer);
+    timer = setInterval(() => {
+      countdown--;
+      countdownTxt.textContent = `${countdown}s`;
+      barFill.style.width = `${(countdown / REFRESH_SECONDS) * 100}%`;
+      if (countdown <= 0) {
+        refreshAll();
+        countdown = REFRESH_SECONDS;
+      }
+    }, 1000);
+  }
+
+  // ── Update relative timestamps every 15s ────────────────────────────────
+  setInterval(() => {
+    COINS.forEach(coin => {
+      const badge = document.getElementById(`badge-${coin.id}`);
+      if (!badge || badge.textContent === 'Pending' || badge.textContent === 'Error') return;
+      // re-fetch from last known DOM (we store fetched_at in a data attr)
+      const timeEl = document.getElementById(`time-${coin.id}`);
+      if (timeEl.dataset.iso) timeEl.textContent = `Fetched ${relTime(timeEl.dataset.iso)}`;
+    });
+  }, 15000);
+
+  // ── Helpers ───────────────────────────────────────────────────────────────
+  function setGlobal(ok, msg) {
+    globalDot.className = 'dot' + (ok ? '' : ' error');
+    globalStatus.textContent = msg;
+  }
+
+  function showBanner(msg) {
+    errorBanner.textContent = msg;
+    errorBanner.classList.add('visible');
+  }
+
+  function hideBanner() { errorBanner.classList.remove('visible'); }
+
+  function addLog(type, msg) {
+    const now = new Date().toLocaleTimeString('en-US', { hour12: false });
+    logEntries.unshift({ time: now, type, msg });
+    if (logEntries.length > 50) logEntries.pop();
+    renderLog();
+  }
+
+  function renderLog() {
+    if (!logEntries.length) {
+      logBox.innerHTML = '<div class="log-empty">Waiting for first fetch…</div>';
+      return;
+    }
+    logBox.innerHTML = logEntries.map(e =>
+      `<div class="log-entry">
+        <span class="log-time">${e.time}</span>
+        <span class="log-msg ${e.type}">${e.msg}</span>
+      </div>`
+    ).join('');
+  }
+
+  // ── Store fetched_at on time elements for relative-time refresh ──────────
+  const origUpdateCard = updateCard;
+
+  // ── Boot ─────────────────────────────────────────────────────────────────
+  buildCards();
+  refreshAll();
+  startCountdown();
+</script>
+</body>
+</html>
